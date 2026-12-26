@@ -2,12 +2,15 @@ import { z } from "zod";
 import { YoutubeTranscript } from "youtube-transcript";
 import { AGENT_MODELS } from "@/lib/agent-tools";
 
-async function fetchViaGemini(videoId: string): Promise<string | null> {
+async function fetchViaGemini(
+  videoId: string
+): Promise<{ text: string | null; error: string | null }> {
   const apiKey =
     process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) return { text: null, error: "Gemini API key not configured." };
 
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  let lastError: string | null = null;
   for (const model of AGENT_MODELS) {
     try {
       const res = await fetch(
@@ -31,16 +34,104 @@ async function fetchViaGemini(videoId: string): Promise<string | null> {
           }),
         }
       );
-      if (!res.ok) continue;
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        lastError =
+          errBody?.error?.message || `Gemini HTTP ${res.status} (${model})`;
+        continue;
+      }
       const data = await res.json();
       const text =
         data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-      if (text.length >= 20) return text;
-    } catch {
+      if (text.length >= 20) return { text, error: null };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Gemini request failed.";
       continue;
     }
   }
-  return null;
+  return { text: null, error: lastError };
+}
+
+async function fetchMetadataFallback(videoId: string): Promise<{
+  transcript: string;
+  isLive: boolean;
+  title: string;
+  author: string;
+} | null> {
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  let title = "";
+  let author = "";
+  let description = "";
+  let isLive = false;
+
+  try {
+    const oembedRes = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (oembedRes.ok) {
+      const oembed = await oembedRes.json();
+      if (typeof oembed?.title === "string") title = oembed.title.trim();
+      if (typeof oembed?.author_name === "string")
+        author = oembed.author_name.trim();
+    }
+  } catch {
+    // Continue to watch page HTML fallback.
+  }
+
+  try {
+    const pageRes = await fetch(watchUrl, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (pageRes.ok) {
+      const html = await pageRes.text();
+      isLive =
+        html.includes('"isLive":true') || html.includes('"isLiveNow":true');
+      if (!title) {
+        const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+        if (titleMatch) {
+          title = titleMatch[1].replace(/\s*-\s*YouTube$/i, "").trim();
+        }
+      }
+      const descMatch = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
+      if (descMatch) {
+        description = JSON.parse(`"${descMatch[1]}"`)
+          .split(/\r?\n/)
+          .map((l: string) => l.trim())
+          .filter(Boolean)
+          .slice(0, 12)
+          .join(" ")
+          .slice(0, 1000);
+      }
+    }
+  } catch {
+    // Proceed with whatever oEmbed returned.
+  }
+
+  if (!title && !description) return null;
+
+  const lines: string[] = [];
+  if (title) {
+    lines.push(
+      `[00:00] ${isLive ? "Live stream" : "Video"}: ${title}${author ? ` by ${author}` : ""}`
+    );
+  }
+  if (isLive) {
+    lines.push(
+      `[00:05] Note: This is an active YouTube live stream; full captions and Gemini video ingestion are unavailable until it finishes processing.`
+    );
+  }
+  if (description) {
+    lines.push(`[00:10] Description: ${description}`);
+  }
+
+  const transcript = lines.join("\n").slice(0, 12000);
+  if (transcript.length < 20) return null;
+  return { transcript, isLive, title, author };
 }
 
 const transcriptRequestSchema = z.object({
@@ -119,20 +210,35 @@ export async function POST(req: Request) {
       // Fall through to Gemini native video URL understanding.
     }
 
-    const geminiTranscript = await fetchViaGemini(videoId);
-    if (geminiTranscript) {
-      const lines = geminiTranscript.split(/\r?\n/).filter(Boolean);
+    const geminiResult = await fetchViaGemini(videoId);
+    if (geminiResult.text) {
+      const lines = geminiResult.text.split(/\r?\n/).filter(Boolean);
       return Response.json({
         source: "gemini-video",
         count: lines.length,
-        transcript: geminiTranscript.slice(0, 12000),
+        transcript: geminiResult.text.slice(0, 12000),
+      });
+    }
+
+    const metadata = await fetchMetadataFallback(videoId);
+    if (metadata) {
+      const lines = metadata.transcript.split(/\r?\n/).filter(Boolean);
+      return Response.json({
+        source: "metadata-fallback",
+        count: lines.length,
+        transcript: metadata.transcript,
+        isLive: metadata.isLive,
+        warning:
+          geminiResult.error ||
+          "Captions disabled and Gemini video fallback unavailable; using YouTube metadata.",
       });
     }
 
     return Response.json(
       {
-        error:
-          "Captions disabled and Gemini video fallback unavailable for this URL. Paste transcript manually.",
+        error: geminiResult.error
+          ? `Captions disabled and Gemini video fallback failed (${geminiResult.error}). Paste transcript manually.`
+          : "Captions disabled and Gemini video fallback unavailable for this URL. Paste transcript manually.",
       },
       { status: 502 }
     );
