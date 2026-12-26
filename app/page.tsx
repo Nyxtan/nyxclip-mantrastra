@@ -56,6 +56,16 @@ function extractYtId(rawUrl: string): string | null {
   }
 }
 
+function captionOverlayClass(style: string) {
+  if (style === "bold-pop") {
+    return "bg-emerald-500/95 text-zinc-950 font-black uppercase tracking-tight text-sm drop-shadow-[0_2px_0_rgba(0,0,0,0.85)]";
+  }
+  if (style === "karaoke") {
+    return "bg-yellow-400 text-zinc-950 font-extrabold uppercase tracking-wide text-sm border-2 border-black shadow-[0_3px_0_#000]";
+  }
+  return "bg-black/75 backdrop-blur-sm text-white font-semibold text-xs border border-white/20";
+}
+
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -530,6 +540,24 @@ export default function Home() {
                     {clip.viralScore}/100
                   </span>
                 </div>
+                {ytVideoId && (
+                  <div className="relative mx-auto w-full max-w-[260px] aspect-[9/16] rounded-xl overflow-hidden bg-black border border-zinc-800 shadow-lg">
+                    <iframe
+                      src={`https://www.youtube.com/embed/${ytVideoId}?start=${Math.floor(clip.startSec)}&end=${Math.floor(clip.endSec)}&rel=0`}
+                      title={clip.title}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full"
+                    />
+                    <div className="pointer-events-none absolute inset-x-3 bottom-12 flex justify-center">
+                      <p
+                        className={`px-3 py-1.5 rounded-md text-center leading-tight ${captionOverlayClass(clip.captionStyle)}`}
+                      >
+                        {clip.hookText}
+                      </p>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2 text-xs text-zinc-400">
                   <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
                     {fmt(clip.startSec)} → {fmt(clip.endSec)} ({clip.durationSec}s)
