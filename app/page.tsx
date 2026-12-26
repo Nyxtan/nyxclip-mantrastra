@@ -544,7 +544,7 @@ export default function Home() {
                   <div className="space-y-2">
                     <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-zinc-800 shadow-lg">
                       <iframe
-                        src={`https://www.youtube.com/embed/${ytVideoId}?start=${Math.floor(clip.startSec)}&end=${Math.floor(clip.endSec)}&rel=0&modestbranding=1`}
+                        src={`https://www.youtube.com/embed/${ytVideoId}?start=${Math.floor(clip.startSec)}&end=${Math.floor(clip.endSec)}&autoplay=1&mute=1&rel=0&modestbranding=1`}
                         title={clip.title}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
