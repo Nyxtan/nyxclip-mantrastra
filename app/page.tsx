@@ -58,12 +58,12 @@ function extractYtId(rawUrl: string): string | null {
 
 function captionOverlayClass(style: string) {
   if (style === "bold-pop") {
-    return "bg-emerald-500/95 text-zinc-950 font-black uppercase tracking-tight text-sm drop-shadow-[0_2px_0_rgba(0,0,0,0.85)]";
+    return "font-[var(--font-anton)] bg-black/90 text-white uppercase tracking-wider text-base [text-shadow:2px_2px_0_#000,-1px_-1px_0_#000,1px_-1px_0_#000,-1px_1px_0_#000]";
   }
   if (style === "karaoke") {
-    return "bg-yellow-400 text-zinc-950 font-extrabold uppercase tracking-wide text-sm border-2 border-black shadow-[0_3px_0_#000]";
+    return "font-[var(--font-archivo-black)] bg-black/90 text-yellow-400 uppercase tracking-wide text-sm [text-shadow:2px_2px_0_#000,-1px_-1px_0_#000,1px_-1px_0_#000,-1px_1px_0_#000]";
   }
-  return "bg-black/75 backdrop-blur-sm text-white font-semibold text-xs border border-white/20";
+  return "font-[var(--font-archivo-black)] bg-black/80 text-white text-xs border border-white/15";
 }
 
 function fmt(sec: number) {
