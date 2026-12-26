@@ -24,6 +24,14 @@ type TraceItem = {
   output: unknown;
 };
 
+type PeakItem = {
+  index: number;
+  startSec: number;
+  endSec: number;
+  score: number;
+  text: string;
+};
+
 const SAMPLE_TRANSCRIPT = `[00:00] Most students build chatbots and wonder why judges walk away in 10 seconds.
 [00:18] Here is the exact trick that wins hackathons: show a real multi-step agent taking actions on screen.
 [00:42] When our tool detects a spike in audio energy, it snaps the boundary to a clean 30-second hook automatically.
@@ -45,6 +53,34 @@ export default function Home() {
   const [model, setModel] = useState("");
   const [clips, setClips] = useState<Clip[]>([]);
   const [trace, setTrace] = useState<TraceItem[]>([]);
+  const [peaks, setPeaks] = useState<PeakItem[]>([]);
+  const [scanningPeaks, setScanningPeaks] = useState(false);
+
+  async function scanPeaks() {
+    if (transcript.trim().length < 20) {
+      toast.error("Paste at least 20 characters of transcript.");
+      return;
+    }
+    setScanningPeaks(true);
+    try {
+      const res = await fetch("/api/peaks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript, maxPeaks: maxClips + 2 }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Peak scan failed.");
+        return;
+      }
+      setPeaks(data.peaks || []);
+      toast.success(`Found ${(data.peaks || []).length} high-retention peak(s).`);
+    } catch {
+      toast.error("Network error calling /api/peaks.");
+    } finally {
+      setScanningPeaks(false);
+    }
+  }
 
   async function runAgent() {
     if (transcript.trim().length < 20) {
@@ -151,17 +187,50 @@ export default function Home() {
             >
               Load sample transcript
             </button>
-            <button
-              type="button"
-              onClick={runAgent}
-              disabled={loading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-medium text-sm transition"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {loading ? "Analyzing..." : "Generate Clip Plan"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={scanPeaks}
+                disabled={scanningPeaks || loading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-200 font-medium text-sm transition"
+              >
+                {scanningPeaks ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                {scanningPeaks ? "Scanning..." : "Scan Peaks"}
+              </button>
+              <button
+                type="button"
+                onClick={runAgent}
+                disabled={loading}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-medium text-sm transition"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {loading ? "Analyzing..." : "Generate Clip Plan"}
+              </button>
+            </div>
           </div>
         </section>
+
+        {peaks.length > 0 && (
+          <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-2">
+            <div className="text-xs font-medium text-zinc-400">
+              Detected Peaks ({peaks.length})
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {peaks.map((p) => (
+                <div
+                  key={p.index}
+                  className="text-xs px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300"
+                >
+                  <span className="text-emerald-400 font-mono mr-1.5">
+                    {fmt(p.startSec)}
+                  </span>
+                  <span className="text-zinc-500 mr-1.5">({p.score})</span>
+                  <span>{p.text.slice(0, 60)}{p.text.length > 60 ? "..." : ""}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {summary && (
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-300">
