@@ -82,7 +82,14 @@ export default function Home() {
         return;
       }
       setTranscript(tData.transcript);
-      toast.success(`Fetched ${tData.count} timestamped lines.`);
+      if (tData.source === "metadata-fallback") {
+        toast.warning(
+          tData.warning ||
+            "Captions and Gemini unavailable; using YouTube metadata only."
+        );
+      } else {
+        toast.success(`Fetched ${tData.count} timestamped lines.`);
+      }
 
       setScanningPeaks(true);
       const pRes = await fetch("/api/peaks", {

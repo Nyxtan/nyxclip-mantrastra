@@ -18,6 +18,7 @@ async function fetchViaGemini(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
             contents: [
               {
@@ -99,13 +100,17 @@ async function fetchMetadataFallback(videoId: string): Promise<{
       }
       const descMatch = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
       if (descMatch) {
-        description = JSON.parse(`"${descMatch[1]}"`)
-          .split(/\r?\n/)
-          .map((l: string) => l.trim())
-          .filter(Boolean)
-          .slice(0, 12)
-          .join(" ")
-          .slice(0, 1000);
+        try {
+          description = JSON.parse(`"${descMatch[1]}"`)
+            .split(/\r?\n/)
+            .map((l: string) => l.trim())
+            .filter(Boolean)
+            .slice(0, 12)
+            .join(" ")
+            .slice(0, 1000);
+        } catch {
+          // Ignore malformed inline JSON escaping in shortDescription.
+        }
       }
     }
   } catch {
