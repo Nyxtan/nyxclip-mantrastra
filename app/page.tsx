@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play, Download } from "lucide-react";
 import { ClipPreview } from "@/components/ClipPreview";
@@ -59,6 +59,14 @@ export default function Home() {
   const [scanningPeaks, setScanningPeaks] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [activeClip, setActiveClip] = useState<Clip | null>(null);
+  const [health, setHealth] = useState<"ok" | "degraded" | null>(null);
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => setHealth(d.status === "ok" ? "ok" : "degraded"))
+      .catch(() => setHealth("degraded"));
+  }, []);
 
   function handleFileSelect(file: File) {
     if (videoUrl) URL.revokeObjectURL(videoUrl);
@@ -163,11 +171,24 @@ export default function Home() {
               </p>
             </div>
           </div>
-          {model && (
-            <span className="text-xs px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300">
-              {model}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {health && (
+              <span
+                className={`text-xs px-2.5 py-1 rounded-full border ${
+                  health === "ok"
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                    : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                }`}
+              >
+                {health === "ok" ? "API Ready" : "Missing Key"}
+              </span>
+            )}
+            {model && (
+              <span className="text-xs px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300">
+                {model}
+              </span>
+            )}
+          </div>
         </header>
 
         <section className="space-y-4 bg-zinc-900/60 border border-zinc-800 rounded-xl p-5">
