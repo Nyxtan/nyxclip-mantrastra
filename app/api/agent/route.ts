@@ -5,18 +5,10 @@ import {
   agentRequestSchema,
   buildClipTools,
 } from "@/lib/agent-tools";
+import { runOfflineClipAgent } from "@/lib/offline-agent";
 
 export async function POST(req: Request) {
   try {
-    const apiKey =
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return Response.json(
-        { error: "Missing GEMINI_API_KEY in environment." },
-        { status: 500 }
-      );
-    }
-
     const body = await req.json();
     const parsed = agentRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -27,6 +19,14 @@ export async function POST(req: Request) {
     }
 
     const { transcript, targetPlatform, maxClips } = parsed.data;
+    const apiKey =
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return Response.json(
+        runOfflineClipAgent(transcript, targetPlatform, maxClips)
+      );
+    }
+
     const google = createGoogleGenerativeAI({ apiKey });
     const tools = buildClipTools(targetPlatform);
 
@@ -83,9 +83,14 @@ Never invent quotes that are not in the transcript.`;
       }
     }
 
-    const msg =
-      lastError instanceof Error ? lastError.message : "All Gemini models failed.";
-    return Response.json({ error: msg }, { status: 502 });
+    const fallback = runOfflineClipAgent(transcript, targetPlatform, maxClips);
+    return Response.json({
+      ...fallback,
+      warning:
+        lastError instanceof Error
+          ? `Online Gemini unavailable (${lastError.message}); used offline engine.`
+          : "Online Gemini unavailable; used offline engine.",
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unexpected server error.";
     return Response.json({ error: msg }, { status: 500 });
