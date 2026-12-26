@@ -266,6 +266,22 @@ export default function Home() {
     toast.success("Copied clip caption & hashtags.");
   }
 
+  function updateClipTrim(idx: number, field: "startSec" | "endSec", value: number) {
+    setClips((prev) =>
+      prev.map((c, i) => {
+        if (i !== idx) return c;
+        const nextStart = field === "startSec" ? Math.max(0, value) : c.startSec;
+        const nextEnd = field === "endSec" ? Math.max(nextStart + 5, value) : Math.max(nextStart + 5, c.endSec);
+        return {
+          ...c,
+          startSec: nextStart,
+          endSec: nextEnd,
+          durationSec: Math.round(nextEnd - nextStart),
+        };
+      })
+    );
+  }
+
   function downloadFile(filename: string, content: string, type: string) {
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
@@ -350,6 +366,16 @@ export default function Home() {
                 className="w-full rounded-lg bg-zinc-950 border border-zinc-800 pl-9 pr-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500"
               />
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setYoutubeUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+                toast.info("Loaded demo URL. Click Auto-Clip URL to run.");
+              }}
+              className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs transition shrink-0"
+            >
+              Try Demo
+            </button>
             <button
               type="button"
               onClick={autoClipFromUrl}
@@ -558,9 +584,31 @@ export default function Home() {
                     </p>
                   </div>
                 )}
-                <div className="flex flex-wrap gap-2 text-xs text-zinc-400">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
+                    <span>Start</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.floor(clip.startSec)}
+                      onChange={(e) => updateClipTrim(i, "startSec", Number(e.target.value))}
+                      className="w-12 bg-transparent text-zinc-200 font-mono focus:outline-none"
+                    />
+                    <span>s</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
+                    <span>End</span>
+                    <input
+                      type="number"
+                      min={5}
+                      value={Math.floor(clip.endSec)}
+                      onChange={(e) => updateClipTrim(i, "endSec", Number(e.target.value))}
+                      className="w-12 bg-transparent text-zinc-200 font-mono focus:outline-none"
+                    />
+                    <span>s</span>
+                  </label>
                   <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
-                    {fmt(clip.startSec)} → {fmt(clip.endSec)} ({clip.durationSec}s)
+                    {clip.durationSec}s
                   </span>
                   <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-800">
                     style: {clip.captionStyle}
