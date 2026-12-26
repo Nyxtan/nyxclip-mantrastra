@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Toaster, toast } from "sonner";
-import { Scissors, Sparkles, Copy, Loader2, ChevronDown } from "lucide-react";
+import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play } from "lucide-react";
+import { ClipPreview } from "@/components/ClipPreview";
 
 type Clip = {
   title: string;
@@ -55,6 +56,20 @@ export default function Home() {
   const [trace, setTrace] = useState<TraceItem[]>([]);
   const [peaks, setPeaks] = useState<PeakItem[]>([]);
   const [scanningPeaks, setScanningPeaks] = useState(false);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [activeClip, setActiveClip] = useState<Clip | null>(null);
+
+  function handleFileSelect(file: File) {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    setVideoUrl(URL.createObjectURL(file));
+    toast.success(`Loaded "${file.name}" for local 9:16 preview.`);
+  }
+
+  function clearVideo() {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    setVideoUrl(null);
+    setActiveClip(null);
+  }
 
   async function scanPeaks() {
     if (transcript.trim().length < 20) {
@@ -232,6 +247,13 @@ export default function Home() {
           </section>
         )}
 
+        <ClipPreview
+          videoUrl={videoUrl}
+          activeClip={activeClip}
+          onFileSelect={handleFileSelect}
+          onClear={clearVideo}
+        />
+
         {summary && (
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-300">
             <span className="text-emerald-400 font-medium">Agent Summary: </span>
@@ -270,13 +292,24 @@ export default function Home() {
                       <span key={tag}>{tag.startsWith("#") ? tag : `#${tag}`}</span>
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => copyClip(clip)}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                  >
-                    <Copy className="w-3 h-3" /> Copy
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {videoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveClip(clip)}
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30"
+                      >
+                        <Play className="w-3 h-3" /> Preview
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => copyClip(clip)}
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                    >
+                      <Copy className="w-3 h-3" /> Copy
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
