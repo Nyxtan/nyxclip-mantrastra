@@ -3,10 +3,13 @@ import { YoutubeTranscript } from "youtube-transcript";
 import { AGENT_MODELS } from "@/lib/agent-tools";
 
 async function fetchViaGemini(
-  videoId: string
+  videoId: string,
+  headerKey?: string
 ): Promise<{ text: string | null; error: string | null }> {
   const apiKey =
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+    headerKey?.trim() ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    process.env.GEMINI_API_KEY;
   if (!apiKey) return { text: null, error: "Gemini API key not configured." };
 
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
@@ -215,7 +218,10 @@ export async function POST(req: Request) {
       // Fall through to Gemini native video URL understanding.
     }
 
-    const geminiResult = await fetchViaGemini(videoId);
+    const geminiResult = await fetchViaGemini(
+      videoId,
+      req.headers.get("x-gemini-api-key") || undefined
+    );
     if (geminiResult.text) {
       const lines = geminiResult.text.split(/\r?\n/).filter(Boolean);
       return Response.json({

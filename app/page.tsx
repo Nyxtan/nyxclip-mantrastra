@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
-import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play, Download, Link2 } from "lucide-react";
+import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play, Download, Link2, KeyRound } from "lucide-react";
 import { ClipPreview } from "@/components/ClipPreview";
 import { buildSrtFromClips } from "@/lib/export-utils.mjs";
 
@@ -62,6 +62,22 @@ export default function Home() {
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const [health, setHealth] = useState<"ok" | "degraded" | null>(null);
+  const [customApiKey, setCustomApiKey] = useState("");
+  const [showKeyInput, setShowKeyInput] = useState(false);
+
+  function authHeaders(): Record<string, string> {
+    const h: Record<string, string> = { "Content-Type": "application/json" };
+    if (customApiKey.trim()) h["x-gemini-api-key"] = customApiKey.trim();
+    return h;
+  }
+
+  function saveApiKey(val: string) {
+    setCustomApiKey(val);
+    try {
+      if (val.trim()) localStorage.setItem("nyxclip_gemini_key", val.trim());
+      else localStorage.removeItem("nyxclip_gemini_key");
+    } catch {}
+  }
 
   async function autoClipFromUrl() {
     const trimmed = youtubeUrl.trim();
@@ -73,7 +89,7 @@ export default function Home() {
     try {
       const tRes = await fetch("/api/transcript", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders(),
         body: JSON.stringify({ url: trimmed }),
       });
       const tData = await tRes.json();
@@ -109,7 +125,7 @@ export default function Home() {
       setSummary("");
       const aRes = await fetch("/api/agent", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders(),
         body: JSON.stringify({
           transcript: tData.transcript,
           targetPlatform: platform,
@@ -136,6 +152,10 @@ export default function Home() {
   }
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("nyxclip_gemini_key");
+      if (saved) setCustomApiKey(saved);
+    } catch {}
     fetch("/api/health")
       .then((r) => r.json())
       .then((d) => setHealth(d.status === "ok" ? "ok" : "degraded"))
@@ -192,7 +212,7 @@ export default function Home() {
     try {
       const res = await fetch("/api/agent", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders(),
         body: JSON.stringify({ transcript, targetPlatform: platform, maxClips }),
       });
       const data = await res.json();
@@ -246,17 +266,18 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {health && (
-              <span
-                className={`text-xs px-2.5 py-1 rounded-full border ${
-                  health === "ok"
-                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                    : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                }`}
-              >
-                {health === "ok" ? "API Ready" : "Missing Key"}
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowKeyInput((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300 hover:border-emerald-500/60"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
+              {customApiKey.trim()
+                ? "Custom Key"
+                : health === "ok"
+                  ? "API Ready"
+                  : "Offline / Add Key"}
+            </button>
             {model && (
               <span className="text-xs px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300">
                 {model}
@@ -264,6 +285,30 @@ export default function Home() {
             )}
           </div>
         </header>
+
+        {showKeyInput && (
+          <section className="flex flex-col sm:flex-row items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <input
+              type="password"
+              value={customApiKey}
+              onChange={(e) => saveApiKey(e.target.value)}
+              placeholder="Paste your Gemini API key (stored only in your browser)"
+              className="flex-1 w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
+            />
+            {customApiKey && (
+              <button
+                type="button"
+                onClick={() => {
+                  saveApiKey("");
+                  toast.success("Cleared custom API key.");
+                }}
+                className="text-xs px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300"
+              >
+                Clear
+              </button>
+            )}
+          </section>
+        )}
 
         <section className="space-y-4 bg-zinc-900/60 border border-zinc-800 rounded-xl p-5">
           <div className="flex flex-col sm:flex-row gap-2 pb-4 border-b border-zinc-800">

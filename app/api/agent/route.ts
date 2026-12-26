@@ -20,7 +20,9 @@ export async function POST(req: Request) {
 
     const { transcript, targetPlatform, maxClips } = parsed.data;
     const apiKey =
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+      req.headers.get("x-gemini-api-key")?.trim() ||
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return Response.json(
         runOfflineClipAgent(transcript, targetPlatform, maxClips)
