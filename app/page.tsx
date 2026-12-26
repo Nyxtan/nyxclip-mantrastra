@@ -40,6 +40,22 @@ const SAMPLE_TRANSCRIPT = `[00:00] Most students build chatbots and wonder why j
 [01:05] You don't need a heavy Python server to ship fast — run media parsing in the browser and keep the AI agent lean on Vercel.
 [01:32] That drops deploy time from two hours to under five minutes and never crashes during the live demo.`;
 
+function extractYtId(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes("youtu.be")) {
+      const id = u.pathname.replace("/", "").split("/")[0];
+      return id.length === 11 ? id : null;
+    }
+    const v = u.searchParams.get("v");
+    if (v && v.length === 11) return v;
+    const match = u.pathname.match(/\/(?:live|shorts|embed|v)\/([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -59,7 +75,9 @@ export default function Home() {
   const [scanningPeaks, setScanningPeaks] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [activeClip, setActiveClip] = useState<Clip | null>(null);
+  const [activeYtClip, setActiveYtClip] = useState<Clip | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  const ytVideoId = extractYtId(youtubeUrl);
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const [health, setHealth] = useState<"ok" | "degraded" | null>(null);
   const [customApiKey, setCustomApiKey] = useState("");
@@ -427,6 +445,37 @@ export default function Home() {
           onClear={clearVideo}
         />
 
+        {ytVideoId && activeYtClip && (
+          <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+            <div className="flex items-center justify-between text-xs text-zinc-400">
+              <span>
+                9:16 YouTube Clip Preview — {activeYtClip.title} ({fmt(activeYtClip.startSec)} → {fmt(activeYtClip.endSec)})
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveYtClip(null)}
+                className="text-zinc-400 hover:text-zinc-200"
+              >
+                Close
+              </button>
+            </div>
+            <div className="relative mx-auto w-full max-w-[280px] aspect-[9/16] rounded-xl overflow-hidden bg-black border border-zinc-800">
+              <iframe
+                src={`https://www.youtube.com/embed/${ytVideoId}?start=${Math.floor(activeYtClip.startSec)}&end=${Math.floor(activeYtClip.endSec)}&rel=0`}
+                title={activeYtClip.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="w-full h-full"
+              />
+              <div className="pointer-events-none absolute inset-x-3 bottom-12 flex justify-center">
+                <p className="px-3 py-1.5 rounded-md bg-emerald-500 text-zinc-950 font-bold text-center text-xs leading-snug shadow-lg">
+                  {activeYtClip.hookText}
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
         {summary && (
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-300">
             <span className="text-emerald-400 font-medium">Agent Summary: </span>
@@ -500,6 +549,15 @@ export default function Home() {
                     ))}
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {ytVideoId && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveYtClip(clip)}
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30"
+                      >
+                        <Play className="w-3 h-3" /> Watch 9:16
+                      </button>
+                    )}
                     {videoUrl && (
                       <button
                         type="button"
