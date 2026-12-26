@@ -11,6 +11,22 @@ function fmtTime(sec: number) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+function extractVideoId(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes("youtu.be")) {
+      const id = u.pathname.replace("/", "").split("/")[0];
+      return id.length === 11 ? id : null;
+    }
+    const v = u.searchParams.get("v");
+    if (v && v.length === 11) return v;
+    const match = u.pathname.match(/\/(?:live|shorts|embed|v)\/([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -22,7 +38,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const items = await YoutubeTranscript.fetchTranscript(parsed.data.url);
+    const videoId = extractVideoId(parsed.data.url);
+    if (!videoId) {
+      return Response.json(
+        { error: "Could not extract 11-character YouTube video ID from URL." },
+        { status: 400 }
+      );
+    }
+
+    const items = await YoutubeTranscript.fetchTranscript(videoId);
     if (!items || items.length === 0) {
       return Response.json(
         { error: "No captions found for this video. Paste transcript manually." },
