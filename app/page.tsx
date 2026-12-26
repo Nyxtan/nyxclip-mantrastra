@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
-import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play, Download } from "lucide-react";
+import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play, Download, Link2 } from "lucide-react";
 import { ClipPreview } from "@/components/ClipPreview";
 import { buildSrtFromClips } from "@/lib/export-utils.mjs";
 
@@ -59,7 +59,74 @@ export default function Home() {
   const [scanningPeaks, setScanningPeaks] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [activeClip, setActiveClip] = useState<Clip | null>(null);
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [fetchingUrl, setFetchingUrl] = useState(false);
   const [health, setHealth] = useState<"ok" | "degraded" | null>(null);
+
+  async function autoClipFromUrl() {
+    const trimmed = youtubeUrl.trim();
+    if (!trimmed) {
+      toast.error("Paste a YouTube video link first.");
+      return;
+    }
+    setFetchingUrl(true);
+    try {
+      const tRes = await fetch("/api/transcript", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: trimmed }),
+      });
+      const tData = await tRes.json();
+      if (!tRes.ok || !tData.transcript) {
+        toast.error(tData.error || "Could not fetch transcript. Paste manually.");
+        return;
+      }
+      setTranscript(tData.transcript);
+      toast.success(`Fetched ${tData.count} timestamped lines.`);
+
+      setScanningPeaks(true);
+      const pRes = await fetch("/api/peaks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: tData.transcript, maxPeaks: maxClips + 2 }),
+      });
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        setPeaks(pData.peaks || []);
+      }
+      setScanningPeaks(false);
+
+      setLoading(true);
+      setClips([]);
+      setTrace([]);
+      setSummary("");
+      const aRes = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transcript: tData.transcript,
+          targetPlatform: platform,
+          maxClips,
+        }),
+      });
+      const aData = await aRes.json();
+      if (!aRes.ok) {
+        toast.error(aData.error || "Agent failed.");
+        return;
+      }
+      setModel(aData.model || "");
+      setSummary(aData.summary || "");
+      setClips(aData.clips || []);
+      setTrace(aData.trace || []);
+      toast.success(`Auto-generated ${(aData.clips || []).length} clip plan(s).`);
+    } catch {
+      toast.error("Network error fetching video link.");
+    } finally {
+      setFetchingUrl(false);
+      setScanningPeaks(false);
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     fetch("/api/health")
@@ -192,6 +259,27 @@ export default function Home() {
         </header>
 
         <section className="space-y-4 bg-zinc-900/60 border border-zinc-800 rounded-xl p-5">
+          <div className="flex flex-col sm:flex-row gap-2 pb-4 border-b border-zinc-800">
+            <div className="relative flex-1">
+              <Link2 className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="url"
+                value={youtubeUrl}
+                onChange={(e) => setYoutubeUrl(e.target.value)}
+                placeholder="Paste YouTube video link (auto-fetches captions & clips)..."
+                className="w-full rounded-lg bg-zinc-950 border border-zinc-800 pl-9 pr-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={autoClipFromUrl}
+              disabled={fetchingUrl || loading}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-zinc-950 font-medium text-sm transition shrink-0"
+            >
+              {fetchingUrl ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {fetchingUrl ? "Auto-Clipping..." : "Auto-Clip URL"}
+            </button>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="text-sm font-medium text-zinc-200">
               Video Transcript / Script
