@@ -541,21 +541,21 @@ export default function Home() {
                   </span>
                 </div>
                 {ytVideoId && (
-                  <div className="relative mx-auto w-full max-w-[260px] aspect-[9/16] rounded-xl overflow-hidden bg-black border border-zinc-800 shadow-lg">
-                    <iframe
-                      src={`https://www.youtube.com/embed/${ytVideoId}?start=${Math.floor(clip.startSec)}&end=${Math.floor(clip.endSec)}&rel=0`}
-                      title={clip.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      className="w-full h-full"
-                    />
-                    <div className="pointer-events-none absolute inset-x-3 bottom-12 flex justify-center">
-                      <p
-                        className={`px-3 py-1.5 rounded-md text-center leading-tight ${captionOverlayClass(clip.captionStyle)}`}
-                      >
-                        {clip.hookText}
-                      </p>
+                  <div className="space-y-2">
+                    <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-zinc-800 shadow-lg">
+                      <iframe
+                        src={`https://www.youtube.com/embed/${ytVideoId}?start=${Math.floor(clip.startSec)}&end=${Math.floor(clip.endSec)}&rel=0&modestbranding=1`}
+                        title={clip.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="w-full h-full"
+                      />
                     </div>
+                    <p
+                      className={`px-3 py-1.5 rounded-md text-center text-xs leading-snug ${captionOverlayClass(clip.captionStyle)}`}
+                    >
+                      {clip.hookText}
+                    </p>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2 text-xs text-zinc-400">
