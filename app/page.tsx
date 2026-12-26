@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Toaster, toast } from "sonner";
-import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play } from "lucide-react";
+import { Scissors, Sparkles, Copy, Loader2, ChevronDown, Play, Download } from "lucide-react";
 import { ClipPreview } from "@/components/ClipPreview";
+import { buildSrtFromClips } from "@/lib/export-utils.mjs";
 
 type Clip = {
   title: string;
@@ -135,6 +136,17 @@ export default function Home() {
     toast.success("Copied clip caption & hashtags.");
   }
 
+  function downloadFile(filename: string, content: string, type: string) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Downloaded ${filename}.`);
+  }
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 px-6 py-10">
       <Toaster position="top-right" richColors />
@@ -262,7 +274,41 @@ export default function Home() {
         )}
 
         {clips.length > 0 && (
-          <section className="grid gap-4 md:grid-cols-2">
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-zinc-400">
+                Generated Clips ({clips.length})
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadFile(
+                      "nyxclip-subtitles.srt",
+                      buildSrtFromClips(clips),
+                      "text/plain"
+                    )
+                  }
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                >
+                  <Download className="w-3 h-3" /> Export SRT
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadFile(
+                      "nyxclip-plan.json",
+                      JSON.stringify({ model, platform, clips }, null, 2),
+                      "application/json"
+                    )
+                  }
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                >
+                  <Download className="w-3 h-3" /> Export JSON
+                </button>
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
             {clips.map((clip, i) => (
               <article
                 key={`${clip.title}-${i}`}
@@ -313,6 +359,7 @@ export default function Home() {
                 </div>
               </article>
             ))}
+            </div>
           </section>
         )}
 
