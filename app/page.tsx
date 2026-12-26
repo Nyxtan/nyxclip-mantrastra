@@ -129,8 +129,15 @@ export default function Home() {
       if (tData.source === "metadata-fallback") {
         toast.warning(
           tData.warning ||
-            "Captions and Gemini unavailable; using YouTube metadata only."
+            "Live stream has no captions yet. Use a captioned YouTube video or paste a transcript."
         );
+        setPeaks([]);
+        setClips([]);
+        setTrace([]);
+        setSummary(
+          "No spoken transcript available for this active live stream yet. Click Try Demo or paste a captioned YouTube video URL / transcript to detect real peak clips."
+        );
+        return;
       } else {
         toast.success(`Fetched ${tData.count} timestamped lines.`);
       }
